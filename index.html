@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zápisník pro</title>
+  <script src="zarizeni.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&display=swap&subset=latin-ext" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      /* na mobilu bez lišty prohlížeče, aby tlačítko Pokračovat nebylo schované */
+      min-height: 100dvh;
+      background: #aee0ff;
+      font-family: 'Kaushan Script', 'Brush Script MT', cursive;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.5rem 1rem 3rem;
+      text-align: center;
+    }
+
+    .autor {
+      font-family: system-ui, sans-serif;
+      font-size: 1rem;
+      color: #2b4a66;
+    }
+
+    /* „Jsi na mobilu / tabletu / počítači“ pod autorem */
+    .zarizeni {
+      font-family: system-ui, sans-serif;
+      font-size: 0.85rem;
+      color: #2b4a66;
+      opacity: 0.8;
+      margin-top: 0.3rem;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 1rem 0.75rem 2rem;
+      }
+
+      .autor {
+        font-size: 0.9rem;
+      }
+
+      .pokracovat {
+        font-size: 1.2rem;
+        padding: 0.8rem 2.4rem;
+      }
+    }
+
+    .nadpis {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .zapisnik {
+      font-size: clamp(4rem, 16vw, 10rem);
+      line-height: 1.1;
+    }
+
+    .zapisnik span {
+      /* tmavý obrys, aby byla písmena čitelná i na světle modrém pozadí */
+      text-shadow:
+        2px 2px 0 #1d2b4a,
+        -1px -1px 0 #1d2b4a,
+        1px -1px 0 #1d2b4a,
+        -1px 1px 0 #1d2b4a;
+    }
+
+    .zluta    { color: #ffd60a; }
+    .tyrkys   { color: #1fd1c1; }
+    .fialova  { color: #9b4dff; }
+
+    .pro {
+      font-size: 1.6rem;
+      color: #9b4dff;
+      margin-top: -0.3rem;
+    }
+
+    .pokracovat {
+      font-family: system-ui, sans-serif;
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #1d3b1d;
+      background: #a8f0a0;
+      border: none;
+      border-radius: 999px;
+      padding: 0.9rem 3rem;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #6cc463;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .pokracovat:hover {
+      background: #b9f5b2;
+    }
+
+    .pokracovat:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #6cc463;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <p class="autor">Vytvořil Sebastian Hanuš pomocí AI</p>
+    <p class="zarizeni" id="zarizeni"></p>
+  </div>
+
+  <div class="nadpis">
+    <h1 class="zapisnik">
+      <span class="zluta">Z</span><span class="tyrkys">á</span><span class="fialova">p</span><span class="zluta">i</span><span class="tyrkys">s</span><span class="fialova">n</span><span class="zluta">í</span><span class="tyrkys">k</span>
+    </h1>
+    <p class="pro">pro</p>
+  </div>
+
+  <button class="pokracovat" type="button" onclick="location.href='zapisnik.html'">Pokračovat</button>
+
+  <script>
+    // zařízení pozná zarizeni.js v hlavičce stránky
+    const NAZVY = { mobil: 'Jsi na mobilu', tablet: 'Jsi na tabletu', pocitac: 'Jsi na počítači' };
+    document.getElementById('zarizeni').textContent = NAZVY[window.ZARIZENI] || '';
+  </script>
+</body>
+</html>

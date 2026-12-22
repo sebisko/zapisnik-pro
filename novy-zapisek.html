@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zápisník pro</title>
+  <script src="zarizeni.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Caveat = psací písmo (umí i česká písmena) -->
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      /* pleťově béžová */
+      background: #f6dfc8;
+      padding: 1.5rem;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* velké místo na psaní, zabere zbytek stránky; přes něj leží plátno na kreslení fixou */
+    .psani {
+      position: relative;
+      flex: 1;
+      min-height: 20rem;
+      display: flex;
+    }
+
+    .kresba {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.8rem;
+      /* když fixa není zapnutá, kliknutí projdou do textu pod plátnem */
+      pointer-events: none;
+    }
+
+    body.kresleni .kresba {
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    body.kresleni .text {
+      border-color: #1fd1c1;
+    }
+
+    /* pomocná vrstva pro rozdělaný tah nikdy nechytá kliknutí */
+    body.kresleni .kresba.vrstva {
+      pointer-events: none;
+    }
+
+    .text {
+      flex: 1;
+      width: 100%;
+      font-family: inherit;
+      font-size: 1.1rem;
+      line-height: 1.6;
+      color: #3a2a1d;
+      background: transparent;
+      border: 2px solid #5a3e2b;
+      border-radius: 0.8rem;
+      padding: 1rem;
+      resize: none;
+      outline: none;
+    }
+
+    .text:focus {
+      border-color: #ff9a2e;
+    }
+
+    .text::placeholder {
+      color: #9b7b60;
+    }
+
+    /* druhy písma */
+    /* velké tiskací = všechno se píše velkými písmeny */
+    .text.pismo-velke {
+      text-transform: uppercase;
+    }
+
+    /* malé tiskací = všechno se píše malými písmeny */
+    .text.pismo-male {
+      text-transform: lowercase;
+    }
+
+    .text.pismo-psaci {
+      font-family: 'Caveat', 'Segoe Script', cursive;
+      font-size: 1.6rem;
+      line-height: 1.4;
+    }
+
+    /* horní řádek: vlevo název, vpravo tlačítko s tužkou */
+    .horni {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    .tuzka {
+      flex-shrink: 0;
+      width: 3.2rem;
+      height: 3.2rem;
+      border: none;
+      border-radius: 50%;
+      background: #ff9a2e;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #d9741a;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .tuzka:hover {
+      background: #ffab4f;
+    }
+
+    .tuzka:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #d9741a;
+    }
+
+    .tuzka svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    /* vpravo nahoře: Uložit a tužka vedle sebe */
+    .akce {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .ulozit {
+      height: 3.2rem;
+      padding: 0 1.6rem;
+      border: none;
+      border-radius: 999px;
+      background: #a8f0a0;
+      color: #1d3b1d;
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #6cc463;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .ulozit:hover {
+      background: #b9f5b2;
+    }
+
+    .ulozit:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #6cc463;
+    }
+
+    /* kulaté tyrkysové tlačítko s fixou */
+    .fixa {
+      flex-shrink: 0;
+      width: 3.2rem;
+      height: 3.2rem;
+      border: none;
+      border-radius: 50%;
+      background: #1fd1c1;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #15a397;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .fixa:hover {
+      background: #3fdccd;
+    }
+
+    .fixa:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #15a397;
+    }
+
+    .fixa svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    /* zapnutá fixa: tmavší a s kroužkem */
+    .fixa.zapnuta {
+      background: #15a397;
+      box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #15a397;
+      transform: translateY(4px);
+    }
+
+    /* tabulka s výběrem pozadí, vyjede pod tužkou */
+    .tuzka-obal {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .vyber-pozadi {
+      position: absolute;
+      top: calc(100% + 0.7rem);
+      right: 0;
+      z-index: 10;
+      background: #ffffff;
+      border-radius: 0.8rem;
+      box-shadow: 0 6px 18px rgba(58, 42, 29, 0.25);
+      padding: 0.9rem;
+      width: max-content;
+    }
+
+    .vyber-pozadi[hidden] {
+      display: none;
+    }
+
+    .vyber-pozadi h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #5a3e2b;
+      margin-bottom: 0.7rem;
+    }
+
+    .barvy {
+      display: grid;
+      grid-template-columns: repeat(4, 2.4rem);
+      gap: 0.6rem;
+    }
+
+    .barva {
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 50%;
+      border: 2px solid rgba(58, 42, 29, 0.25);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .barva:hover {
+      transform: scale(1.1);
+    }
+
+    .barva.vybrana {
+      border-color: #ff9a2e;
+      box-shadow: 0 0 0 2px #ff9a2e;
+    }
+
+    /* oddíly tabulky: Pozadí / Barva písma / Druh písma */
+    .oddil + .oddil {
+      margin-top: 1rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid #eadccd;
+    }
+
+    .druhy {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+
+    .druh {
+      height: 2.6rem;
+      padding: 0 0.8rem;
+      border: 2px solid rgba(58, 42, 29, 0.25);
+      border-radius: 0.6rem;
+      background: #ffffff;
+      color: #3a2a1d;
+      font-family: system-ui, sans-serif;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .druh:hover {
+      background: #fff4e8;
+    }
+
+    .druh.vybrana {
+      border-color: #ff9a2e;
+      box-shadow: 0 0 0 2px #ff9a2e;
+    }
+
+    /* tabulka kreslení je užší, aby se nástroje zalomily do dvou řádků */
+    #vyber-fixy {
+      width: 15rem;
+    }
+
+    /* tabulky se na malé obrazovce dají posouvat */
+    .vyber-pozadi {
+      max-height: calc(100vh - 6rem);
+      overflow-y: auto;
+    }
+
+    /* kreslící nástroje: Fixa, Tužka, Pero, Voskovka, Štětec */
+    .nastroje {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .nastroj {
+      padding: 0.4rem 0.75rem;
+      border: 2px solid rgba(58, 42, 29, 0.25);
+      border-radius: 999px;
+      background: #ffffff;
+      color: #3a2a1d;
+      font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .nastroj:hover {
+      background: #fff4e8;
+    }
+
+    .nastroj.vybrana {
+      border-color: #ff9a2e;
+      box-shadow: 0 0 0 2px #ff9a2e;
+    }
+
+    /* tloušťky fixy: kolečka s tečkou, jak tlustá bude čára */
+    .tloustky {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .tloustka {
+      width: 2.8rem;
+      height: 2.8rem;
+      border-radius: 50%;
+      border: 2px solid rgba(58, 42, 29, 0.25);
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tloustka:hover {
+      background: #fff4e8;
+    }
+
+    .tloustka.vybrana {
+      border-color: #ff9a2e;
+      box-shadow: 0 0 0 2px #ff9a2e;
+    }
+
+    .tloustka span {
+      display: block;
+      border-radius: 50%;
+      background: #3a2a1d;
+    }
+
+    /* guma: když je zapnutá, fixa místo kreslení maže */
+    .guma {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      height: 2.6rem;
+      border: 2px solid rgba(58, 42, 29, 0.25);
+      border-radius: 0.6rem;
+      background: #ffffff;
+      color: #3a2a1d;
+      font-family: system-ui, sans-serif;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .guma:hover {
+      background: #fff4e8;
+    }
+
+    .guma.vybrana {
+      border-color: #ff9a2e;
+      box-shadow: 0 0 0 2px #ff9a2e;
+    }
+
+    .guma svg {
+      width: 1.3rem;
+      height: 1.3rem;
+    }
+
+    /* smaže najednou celou kresbu */
+    .smazat-kresbu {
+      margin-top: 0.5rem;
+      color: #d32f2f;
+      border-color: rgba(211, 47, 47, 0.4);
+    }
+
+    .smazat-kresbu:hover {
+      background: #ffeaea;
+    }
+
+    /* tabulka „Opravdu chceš smazat celou kresbu?“ (stejná jako u mazání zápisků) */
+    .potvrzeni {
+      margin: auto;
+      border: none;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      max-width: min(24rem, 90vw);
+      font-family: system-ui, sans-serif;
+      color: #3a2a1d;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(58, 42, 29, 0.3);
+    }
+
+    .potvrzeni::backdrop {
+      background: rgba(58, 42, 29, 0.4);
+    }
+
+    .potvrzeni-text {
+      font-size: 1.1rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .potvrzeni-tlacitka {
+      display: flex;
+      gap: 0.8rem;
+      justify-content: center;
+    }
+
+    .potvrzeni-tlacitka button {
+      font-family: system-ui, sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 999px;
+      padding: 0.6rem 1.6rem;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .potvrzeni-tlacitka button:active {
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+
+    .potvrdit-smazat {
+      background: #ff5a5a;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #c93a3a;
+    }
+
+    .potvrdit-smazat:hover {
+      background: #ff7070;
+    }
+
+    .zrusit-smazani {
+      background: #ece3da;
+      color: #3a2a1d;
+      box-shadow: 0 3px 0 #cbbcad;
+    }
+
+    .zrusit-smazani:hover {
+      background: #f4ede6;
+    }
+
+    /* tlačítko Psací je napsané psacím písmem */
+    .druh[data-druh="psaci"] {
+      font-family: 'Caveat', 'Segoe Script', cursive;
+      font-size: 1.4rem;
+    }
+
+    /* krátké políčko na název v levém horním rohu */
+    .nazev {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      width: min(32rem, 100%);
+    }
+
+    .nazev label {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #5a3e2b;
+    }
+
+    .nazev input {
+      font-family: inherit;
+      font-size: 1rem;
+      color: #3a2a1d;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid #5a3e2b;
+      border-radius: 0;
+      padding: 0.3rem 0;
+      outline: none;
+    }
+
+    .nazev input:focus {
+      border-bottom-color: #ff9a2e;
+    }
+
+    /* vlevo nahoře: tlačítko Zpět a vedle něj název */
+    .vlevo {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .zpet {
+      flex-shrink: 0;
+      height: 2.6rem;
+      padding: 0 1.1rem;
+      border: 2px solid #5a3e2b;
+      border-radius: 999px;
+      background: transparent;
+      color: #5a3e2b;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .zpet:hover {
+      background: rgba(90, 62, 43, 0.1);
+    }
+
+    /* ================= mobil ================= */
+    @media (max-width: 600px) {
+      body {
+        padding: 1rem 0.75rem;
+        gap: 1rem;
+      }
+
+      /* nahoře dva řádky: [← Zpět … fixa Uložit tužka], pod tím celé políčko na název */
+      .horni {
+        flex-wrap: wrap;
+        align-items: center;
+        row-gap: 0.9rem;
+      }
+
+      .vlevo {
+        display: contents;
+      }
+
+      .zpet {
+        order: 1;
+        height: 2.8rem;
+        padding: 0 0.9rem;
+      }
+
+      .zpet .dlouhy {
+        display: none;
+      }
+
+      .akce {
+        order: 2;
+        margin-left: auto;
+        gap: 0.5rem;
+      }
+
+      .nazev {
+        order: 3;
+        flex-basis: 100%;
+        width: 100%;
+      }
+
+      .tuzka,
+      .fixa {
+        width: 2.8rem;
+        height: 2.8rem;
+      }
+
+      .ulozit {
+        height: 2.8rem;
+        padding: 0 1.1rem;
+        font-size: 1rem;
+      }
+
+      /* tabulky tužky a kreslení přes celou šířku obrazovky, aby nevylezly ven */
+      .vyber-pozadi,
+      #vyber-fixy {
+        position: fixed;
+        top: 4.6rem;
+        left: 0.75rem;
+        right: 0.75rem;
+        width: auto;
+        max-height: calc(100dvh - 5.6rem);
+      }
+
+      .psani {
+        min-height: 16rem;
+      }
+    }
+
+    /* ================= dotykové zařízení (mobil, tablet) ================= */
+    /* větší barvy a tloušťky, aby se daly trefit prstem */
+    [data-dotyk] .barvy {
+      grid-template-columns: repeat(4, 2.8rem);
+    }
+
+    [data-dotyk] .barva {
+      width: 2.8rem;
+      height: 2.8rem;
+    }
+
+    [data-dotyk] .tloustka {
+      width: 3.2rem;
+      height: 3.2rem;
+    }
+
+    /* na mobilu je tabulka kreslení přes celou šířku (viz výš), jinak jen trochu širší */
+    @media (min-width: 601px) {
+      [data-dotyk] #vyber-fixy {
+        width: 17rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="horni">
+    <div class="vlevo">
+      <button class="zpet" id="zpet" type="button" aria-label="Zpět do menu">← Zpět<span class="dlouhy"> do menu</span></button>
+
+      <div class="nazev">
+        <label for="nazev">Pojmenuj zápis</label>
+        <input type="text" id="nazev" maxlength="60" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="akce">
+      <div class="tuzka-obal">
+        <button class="fixa" id="fixa" type="button" aria-label="Kreslení" title="Kreslení" aria-pressed="false" aria-controls="vyber-fixy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 3.5l6 6-8.5 8.5-6-6 8.5-8.5z"/>
+            <path d="M6 12l-2.5 5.5 3 3L12 18"/>
+          </svg>
+        </button>
+
+        <div class="vyber-pozadi" id="vyber-fixy" hidden>
+          <div class="oddil">
+            <h2>Nástroj</h2>
+            <div class="nastroje" id="nastroje"></div>
+          </div>
+
+          <div class="oddil">
+            <h2>Barva</h2>
+            <div class="barvy" id="barvy-fixy"></div>
+          </div>
+
+          <div class="oddil">
+            <h2>Tloušťka</h2>
+            <div class="tloustky" id="tloustky"></div>
+          </div>
+
+          <div class="oddil">
+            <h2>Guma</h2>
+            <button class="guma" id="guma" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 3l5 5-10 10H6l-3-3L16 3z"/>
+                <path d="M10 9l5 5"/>
+                <path d="M6 21h14"/>
+              </svg>
+              Guma
+            </button>
+
+            <button class="guma smazat-kresbu" id="smazat-kresbu" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16"/>
+                <path d="M9 7V4h6v3"/>
+                <path d="M6 7l1 13h10l1-13"/>
+              </svg>
+              Smazat celou kresbu
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button class="ulozit" id="ulozit" type="button">Uložit</button>
+
+      <div class="tuzka-obal">
+        <button class="tuzka" id="tuzka" type="button" aria-label="Vzhled zápisku" aria-expanded="false" aria-controls="vyber-pozadi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 3l4 4L8 20l-5 1 1-5L17 3z"/>
+            <path d="M14 6l4 4"/>
+          </svg>
+        </button>
+
+        <div class="vyber-pozadi" id="vyber-pozadi" hidden>
+          <div class="oddil">
+            <h2>Pozadí zápisku</h2>
+            <div class="barvy" id="barvy"></div>
+          </div>
+
+          <div class="oddil">
+            <h2>Barva písma</h2>
+            <div class="barvy" id="barvy-pisma"></div>
+          </div>
+
+          <div class="oddil">
+            <h2>Druh písma</h2>
+            <div class="druhy" id="druhy"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="psani">
+    <textarea class="text" id="text" placeholder="Sem napiš svůj zápisek…" aria-label="Text zápisku"></textarea>
+    <canvas class="kresba" id="kresba" aria-label="Kreslení fixou"></canvas>
+  </div>
+
+  <dialog class="potvrzeni" id="potvrzeni">
+    <p class="potvrzeni-text" id="potvrzeni-text"></p>
+    <div class="potvrzeni-tlacitka">
+      <button class="potvrdit-smazat" id="potvrdit-smazat" type="button">Smazat</button>
+      <button class="zrusit-smazani" id="zrusit-smazani" type="button">Zrušit</button>
+    </div>
+  </dialog>
+
+  <script>
+    const POZADI = [
+      { nazev: 'Béžová', barva: '#f6dfc8' },
+      { nazev: 'Broskvová', barva: '#ffd8bf' },
+      { nazev: 'Světle žlutá', barva: '#fff4c2' },
+      { nazev: 'Světle růžová', barva: '#ffd9e3' },
+      { nazev: 'Mátová', barva: '#d4f5e4' },
+      { nazev: 'Světle modrá', barva: '#d6ecff' },
+      { nazev: 'Levandulová', barva: '#e6dcff' },
+      { nazev: 'Bílá', barva: '#ffffff' },
+    ];
+
+    const BARVY_PISMA = [
+      { nazev: 'Tmavě hnědá', barva: '#3a2a1d' },
+      { nazev: 'Černá', barva: '#111111' },
+      { nazev: 'Tmavě modrá', barva: '#1d3f8a' },
+      { nazev: 'Červená', barva: '#d32f2f' },
+      { nazev: 'Zelená', barva: '#2e7d32' },
+      { nazev: 'Fialová', barva: '#7b3fe4' },
+      { nazev: 'Oranžová', barva: '#e86a00' },
+      { nazev: 'Růžová', barva: '#d6336c' },
+    ];
+
+    const DRUHY_PISMA = [
+      { druh: 'normalni', nazev: 'Normální' },
+      { druh: 'velke', nazev: 'VELKÉ TISKACÍ' },
+      { druh: 'male', nazev: 'malé tiskací' },
+      { druh: 'psaci', nazev: 'Psací' },
+    ];
+
+    const tuzka = document.getElementById('tuzka');
+    const vyberPozadi = document.getElementById('vyber-pozadi');
+    const textPole = document.getElementById('text');
+
+    // co je vybrané; uloží se spolu se zápiskem
+    let pozadi = POZADI[0].barva;
+    let barvaPisma = BARVY_PISMA[0].barva;
+    let druhPisma = DRUHY_PISMA[0].druh;
+
+    // vytvoří tlačítka jednoho oddílu tabulky; vybrané má oranžový kroužek
+    function vytvoritVolby(kontejner, polozky, vytvoritTlacitko, vybrano, priVyberu) {
+      for (const polozka of polozky) {
+        const tlacitko = vytvoritTlacitko(polozka);
+        tlacitko.type = 'button';
+        if (vybrano(polozka)) tlacitko.classList.add('vybrana');
+
+        tlacitko.addEventListener('click', () => {
+          kontejner.querySelectorAll('.vybrana').forEach((b) => b.classList.remove('vybrana'));
+          tlacitko.classList.add('vybrana');
+          priVyberu(polozka);
+        });
+
+        kontejner.append(tlacitko);
+      }
+    }
+
+    function barevneKolecko(p) {
+      const tlacitko = document.createElement('button');
+      tlacitko.className = 'barva';
+      tlacitko.style.background = p.barva;
+      tlacitko.title = p.nazev;
+      tlacitko.setAttribute('aria-label', p.nazev);
+      return tlacitko;
+    }
+
+    vytvoritVolby(
+      document.getElementById('barvy'),
+      POZADI,
+      barevneKolecko,
+      (p) => p.barva === pozadi,
+      (p) => {
+        pozadi = p.barva;
+        document.body.style.background = p.barva;
+      },
+    );
+
+    vytvoritVolby(
+      document.getElementById('barvy-pisma'),
+      BARVY_PISMA,
+      barevneKolecko,
+      (p) => p.barva === barvaPisma,
+      (p) => {
+        barvaPisma = p.barva;
+        textPole.style.color = p.barva;
+      },
+    );
+
+    vytvoritVolby(
+      document.getElementById('druhy'),
+      DRUHY_PISMA,
+      (d) => {
+        const tlacitko = document.createElement('button');
+        tlacitko.className = 'druh';
+        tlacitko.dataset.druh = d.druh;
+        tlacitko.textContent = d.nazev;
+        return tlacitko;
+      },
+      (d) => d.druh === druhPisma,
+      (d) => {
+        textPole.classList.remove('pismo-' + druhPisma);
+        druhPisma = d.druh;
+        textPole.classList.add('pismo-' + druhPisma);
+      },
+    );
+
+    function nastavitTabulku(otevrit) {
+      vyberPozadi.hidden = !otevrit;
+      tuzka.setAttribute('aria-expanded', String(otevrit));
+      // vždy je otevřená nejvýš jedna tabulka
+      if (otevrit) document.getElementById('vyber-fixy').hidden = true;
+    }
+
+    tuzka.addEventListener('click', (e) => {
+      e.stopPropagation();
+      nastavitTabulku(vyberPozadi.hidden);
+    });
+
+    // kliknutí do tabulky ji nezavře, kliknutí jinam ano
+    vyberPozadi.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => nastavitTabulku(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') nastavitTabulku(false);
+    });
+
+    // ---- kreslení fixou ----
+
+    const fixa = document.getElementById('fixa');
+    const platno = document.getElementById('kresba');
+    const ctx = platno.getContext('2d');
+    let nakresleno = false;
+    let posledni = null;
+
+    // plátno má vždy stejnou velikost jako místo na psaní; při změně velikosti okna se kresba zachová
+    function prizpusobitPlatno() {
+      const r = platno.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const sirka = Math.round(r.width * dpr);
+      const vyska = Math.round(r.height * dpr);
+      if (sirka === platno.width && vyska === platno.height) return;
+
+      const kopie = document.createElement('canvas');
+      kopie.width = platno.width;
+      kopie.height = platno.height;
+      if (kopie.width && kopie.height) kopie.getContext('2d').drawImage(platno, 0, 0);
+
+      platno.width = sirka;
+      platno.height = vyska;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (kopie.width && kopie.height) ctx.drawImage(kopie, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    new ResizeObserver(prizpusobitPlatno).observe(platno);
+    prizpusobitPlatno();
+
+    function bod(e) {
+      const r = platno.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    const BARVY_FIXY = [
+      { nazev: 'Černá', barva: '#111111' },
+      { nazev: 'Červená', barva: '#e53935' },
+      { nazev: 'Modrá', barva: '#1e6fd9' },
+      { nazev: 'Zelená', barva: '#2e9e44' },
+      { nazev: 'Žlutá', barva: '#ffd60a' },
+      { nazev: 'Oranžová', barva: '#ff8a00' },
+      { nazev: 'Fialová', barva: '#8e44ec' },
+      { nazev: 'Růžová', barva: '#ff4f9a' },
+    ];
+
+    const TLOUSTKY_FIXY = [
+      { nazev: 'Tenká', sirka: 2 },
+      { nazev: 'Střední', sirka: 5 },
+      { nazev: 'Tlustá', sirka: 10 },
+    ];
+
+    let barvaFixy = BARVY_FIXY[0].barva;
+    let tloustkaFixy = TLOUSTKY_FIXY[1].sirka;
+
+    vytvoritVolby(
+      document.getElementById('barvy-fixy'),
+      BARVY_FIXY,
+      barevneKolecko,
+      (p) => p.barva === barvaFixy,
+      (p) => {
+        barvaFixy = p.barva;
+        document.querySelectorAll('.tloustka span').forEach((s) => (s.style.background = p.barva));
+        nastavitGumu(false); // výběr barvy přepne z gumy zpátky na kreslení
+      },
+    );
+
+    // guma maže kresbu; je 3× širší než vybraná tloušťka fixy
+    const tlacitkoGuma = document.getElementById('guma');
+    let guma = false;
+
+    function nastavitGumu(zapnout) {
+      guma = zapnout;
+      tlacitkoGuma.classList.toggle('vybrana', zapnout);
+      tlacitkoGuma.setAttribute('aria-pressed', String(zapnout));
+    }
+
+    tlacitkoGuma.addEventListener('click', () => nastavitGumu(!guma));
+
+    // ---- tabulka „Opravdu chceš …?“ (pro smazání kresby i pro odchod do menu) ----
+    const potvrzeni = document.getElementById('potvrzeni');
+    const potvrzeniText = document.getElementById('potvrzeni-text');
+    const tlacitkoPotvrdit = document.getElementById('potvrdit-smazat');
+    let poPotvrzeni = null;
+
+    function zeptatSe(otazka, popisTlacitka, akce) {
+      potvrzeniText.textContent = otazka;
+      tlacitkoPotvrdit.textContent = popisTlacitka;
+      poPotvrzeni = akce;
+      potvrzeni.showModal();
+    }
+
+    tlacitkoPotvrdit.addEventListener('click', () => {
+      potvrzeni.close();
+      poPotvrzeni?.();
+    });
+    document.getElementById('zrusit-smazani').addEventListener('click', () => potvrzeni.close());
+
+    // kliknutí na ztmavené pozadí kolem tabulky = zrušit
+    potvrzeni.addEventListener('click', (e) => {
+      const r = potvrzeni.getBoundingClientRect();
+      const mimo = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      if (e.target === potvrzeni && mimo) potvrzeni.close();
+    });
+
+    // vymaže celé plátno; text zápisku zůstane
+    document.getElementById('smazat-kresbu').addEventListener('click', () => {
+      zeptatSe('Opravdu chceš smazat celou kresbu?', 'Smazat', () => {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, platno.width, platno.height);
+        ctx.restore();
+        nakresleno = false;
+        nastavitGumu(false);
+      });
+    });
+
+    vytvoritVolby(
+      document.getElementById('tloustky'),
+      TLOUSTKY_FIXY,
+      (t) => {
+        const tlacitko = document.createElement('button');
+        tlacitko.className = 'tloustka';
+        tlacitko.title = t.nazev;
+        tlacitko.setAttribute('aria-label', t.nazev);
+        const tecka = document.createElement('span');
+        tecka.style.width = tecka.style.height = t.sirka + 2 + 'px';
+        tecka.style.background = barvaFixy;
+        tlacitko.append(tecka);
+        return tlacitko;
+      },
+      (t) => t.sirka === tloustkaFixy,
+      (t) => {
+        tloustkaFixy = t.sirka;
+      },
+    );
+
+    // ---- kreslící nástroje ----
+
+    // pruhlednost = jak moc je tah průhledný; sirka = kolikrát širší než vybraná tloušťka
+    const NASTROJE = [
+      { nastroj: 'fixa', nazev: 'Fixa', pruhlednost: 1, sirka: 1 },
+      { nastroj: 'tuzka', nazev: 'Tužka', pruhlednost: 0.7, sirka: 0.5 },
+      { nastroj: 'pero', nazev: 'Pero', pruhlednost: 1, sirka: 1 },
+      { nastroj: 'voskovka', nazev: 'Voskovka', pruhlednost: 0.9, sirka: 1.6 },
+      { nastroj: 'stetec', nazev: 'Štětec', pruhlednost: 0.7, sirka: 2.5 },
+      { nastroj: 'sprej', nazev: 'Sprej', pruhlednost: 1, sirka: 4 },
+    ];
+
+    let nastroj = NASTROJE[0];
+
+    vytvoritVolby(
+      document.getElementById('nastroje'),
+      NASTROJE,
+      (n) => {
+        const tlacitko = document.createElement('button');
+        tlacitko.className = 'nastroj';
+        tlacitko.textContent = n.nazev;
+        return tlacitko;
+      },
+      (n) => n === nastroj,
+      (n) => {
+        nastroj = n;
+        nastavitGumu(false); // výběr nástroje přepne z gumy zpátky na kreslení
+      },
+    );
+
+    // Rozdělaný tah se kreslí na pomocnou vrstvu a teprve po zvednutí prstu/myši se přenese
+    // na kresbu; díky tomu jsou průhledné nástroje (tužka, štětec) rovnoměrné a bez teček v ohybech.
+    const vrstva = document.createElement('canvas');
+    vrstva.className = 'kresba vrstva';
+    vrstva.setAttribute('aria-hidden', 'true');
+    platno.after(vrstva);
+    const vctx = vrstva.getContext('2d');
+
+    function prizpusobitVrstvu() {
+      const dpr = window.devicePixelRatio || 1;
+      if (vrstva.width !== platno.width || vrstva.height !== platno.height) {
+        vrstva.width = platno.width;
+        vrstva.height = platno.height;
+      }
+      vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    new ResizeObserver(prizpusobitVrstvu).observe(platno);
+    prizpusobitVrstvu();
+
+    let sirkaPera = 0;
+    let casPosledni = 0;
+
+    function rovnaCara(c, od, k, sirka) {
+      c.lineWidth = sirka;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(od.x, od.y);
+      c.lineTo(k.x, k.y);
+      c.stroke();
+    }
+
+    // voskovka: zrnité tečky, mezi kterými zůstávají mezírky
+    function voskovaCara(od, k, sirka) {
+      const delka = Math.hypot(k.x - od.x, k.y - od.y);
+      const kroky = Math.max(1, Math.ceil(delka));
+      const pocet = Math.ceil(sirka * 0.8);
+      vctx.fillStyle = barvaFixy;
+      for (let i = 0; i <= kroky; i++) {
+        const x = od.x + ((k.x - od.x) * i) / kroky;
+        const y = od.y + ((k.y - od.y) * i) / kroky;
+        for (let j = 0; j < pocet; j++) {
+          if (Math.random() < 0.45) continue;
+          const uhel = Math.random() * Math.PI * 2;
+          const r = (sirka / 2) * Math.sqrt(Math.random());
+          vctx.fillRect(x + Math.cos(uhel) * r, y + Math.sin(uhel) * r, 1.2, 1.2);
+        }
+      }
+    }
+
+    // sprej: obláček drobných teček kolem jednoho místa
+    function sprejBod(x, y, sirka) {
+      const pocet = Math.ceil(sirka * 0.6);
+      vctx.fillStyle = barvaFixy;
+      for (let i = 0; i < pocet; i++) {
+        const uhel = Math.random() * Math.PI * 2;
+        const r = (sirka / 2) * Math.sqrt(Math.random());
+        vctx.beginPath();
+        vctx.arc(x + Math.cos(uhel) * r, y + Math.sin(uhel) * r, 0.6, 0, Math.PI * 2);
+        vctx.fill();
+      }
+    }
+
+    function sprejovaCara(od, k, sirka) {
+      // po cestě stříká každých pár bodů, aby rychlý tah nebyl děravý
+      const krok = Math.max(2, sirka / 4);
+      const kroky = Math.max(1, Math.ceil(Math.hypot(k.x - od.x, k.y - od.y) / krok));
+      for (let i = 1; i <= kroky; i++) {
+        sprejBod(od.x + ((k.x - od.x) * i) / kroky, od.y + ((k.y - od.y) * i) / kroky, sirka);
+      }
+    }
+
+    // když držíš sprej na jednom místě, barvy tam pořád přibývá
+    let sprejCasovac = null;
+
+    function zastavitSprej() {
+      clearInterval(sprejCasovac);
+      sprejCasovac = null;
+    }
+
+    function kousekTahu(od, k, cas) {
+      nakresleno = true;
+
+      // guma maže přímo v kresbě
+      if (guma) {
+        ctx.globalCompositeOperation = 'destination-out';
+        rovnaCara(ctx, od, k, tloustkaFixy * 3);
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      const sirka = Math.max(1, tloustkaFixy * nastroj.sirka);
+      vctx.strokeStyle = barvaFixy;
+      vctx.shadowBlur = 0;
+
+      switch (nastroj.nastroj) {
+        case 'pero': {
+          // pero: čím rychleji táhneš, tím tenčí čára (jako inkoust)
+          const rychlost = Math.hypot(k.x - od.x, k.y - od.y) / Math.max(cas - casPosledni, 1);
+          const cil = sirka * Math.min(1.6, Math.max(0.35, 1.6 - rychlost * 0.5));
+          sirkaPera = sirkaPera * 0.7 + cil * 0.3;
+          rovnaCara(vctx, od, k, sirkaPera);
+          break;
+        }
+        case 'voskovka':
+          voskovaCara(od, k, sirka);
+          break;
+        case 'sprej':
+          sprejovaCara(od, k, sirka);
+          break;
+        case 'stetec':
+          // štětec: široký a s rozmazanými okraji
+          vctx.shadowColor = barvaFixy;
+          vctx.shadowBlur = sirka * 0.6 * (window.devicePixelRatio || 1);
+          rovnaCara(vctx, od, k, sirka);
+          break;
+        default:
+          // fixa a tužka: rovná čára (tužka je tenčí a průhlednější)
+          rovnaCara(vctx, od, k, sirka);
+      }
+      casPosledni = cas;
+    }
+
+    // dokončený tah se přenese z pomocné vrstvy do kresby
+    function dokoncitTah() {
+      if (!guma) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = nastroj.pruhlednost;
+        ctx.drawImage(vrstva, 0, 0);
+        ctx.restore();
+      }
+      vctx.save();
+      vctx.setTransform(1, 0, 0, 1, 0, 0);
+      vctx.clearRect(0, 0, vrstva.width, vrstva.height);
+      vctx.restore();
+    }
+
+    platno.addEventListener('pointerdown', (e) => {
+      if (!document.body.classList.contains('kresleni')) return;
+      platno.setPointerCapture(e.pointerId);
+      vrstva.style.opacity = guma ? 1 : nastroj.pruhlednost;
+      sirkaPera = tloustkaFixy;
+      casPosledni = e.timeStamp;
+      posledni = bod(e);
+      kousekTahu(posledni, { x: posledni.x + 0.01, y: posledni.y }, e.timeStamp); // i ťuknutí udělá tečku
+
+      if (!guma && nastroj.nastroj === 'sprej') {
+        zastavitSprej();
+        sprejCasovac = setInterval(() => {
+          if (posledni) sprejBod(posledni.x, posledni.y, Math.max(1, tloustkaFixy * nastroj.sirka));
+        }, 30);
+      }
+    });
+
+    platno.addEventListener('pointermove', (e) => {
+      if (!posledni) return;
+      const novy = bod(e);
+      kousekTahu(posledni, novy, e.timeStamp);
+      posledni = novy;
+    });
+
+    for (const udalost of ['pointerup', 'pointercancel']) {
+      platno.addEventListener(udalost, () => {
+        zastavitSprej();
+        if (!posledni) return;
+        posledni = null;
+        dokoncitTah();
+      });
+    }
+
+    // fixa zapíná a vypíná kreslení; při zapnutí vyjede tabulka s barvou a tloušťkou
+    const vyberFixy = document.getElementById('vyber-fixy');
+
+    fixa.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const zapnout = !document.body.classList.contains('kresleni');
+      document.body.classList.toggle('kresleni', zapnout);
+      fixa.classList.toggle('zapnuta', zapnout);
+      fixa.setAttribute('aria-pressed', String(zapnout));
+      nastavitTabulku(false);
+      vyberFixy.hidden = !zapnout;
+      if (zapnout) textPole.blur();
+    });
+
+    // kliknutí do tabulky ji nezavře; kliknutí jinam (i kreslení) ji zavře, ale fixa zůstane zapnutá
+    vyberFixy.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => (vyberFixy.hidden = true));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') vyberFixy.hidden = true;
+    });
+
+    // je na plátně ještě něco nakreslené? (po vygumování všeho už ne)
+    function jeKresba() {
+      if (!nakresleno || !platno.width || !platno.height) return false;
+      const data = ctx.getImageData(0, 0, platno.width, platno.height).data;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] !== 0) return true;
+      }
+      return false;
+    }
+
+    // ---- uložení ----
+
+    // stejné místo v prohlížeči, ze kterého čte stránka „Tvoje zápisky“
+    const KLIC = 'zapisnik-pro:zapisky';
+    const nazevPole = document.getElementById('nazev');
+
+    document.getElementById('ulozit').addEventListener('click', () => {
+      const nazev = nazevPole.value.trim();
+      const text = textPole.value;
+
+      // prázdný zápisek (bez názvu, textu i kresby) se neuloží
+      const maKresbu = jeKresba();
+      if (!nazev && !text.trim() && !maKresbu) {
+        nazevPole.focus();
+        return;
+      }
+
+      let zapisky;
+      try {
+        zapisky = JSON.parse(localStorage.getItem(KLIC)) || [];
+      } catch {
+        zapisky = [];
+      }
+
+      zapisky.unshift({
+        id: Date.now(),
+        nazev,
+        text,
+        pozadi,
+        barvaPisma,
+        druhPisma,
+        // kresba se uloží jako obrázek i s velikostí, jakou měla na obrazovce
+        kresba: maKresbu
+          ? {
+              obrazek: platno.toDataURL('image/png'),
+              sirka: platno.getBoundingClientRect().width,
+              vyska: platno.getBoundingClientRect().height,
+            }
+          : null,
+        vytvoreno: new Date().toISOString(),
+      });
+
+      try {
+        localStorage.setItem(KLIC, JSON.stringify(zapisky));
+      } catch {
+        alert('Zápisek se nepodařilo uložit, v prohlížeči už není místo. Zkus smazat nějaké staré zápisky.');
+        return;
+      }
+
+      location.href = 'zapisnik.html';
+    });
+
+    // ---- zpět do menu ----
+
+    // když je v zápisku něco rozdělaného, nejdřív se zeptá, protože se to neuloží
+    document.getElementById('zpet').addEventListener('click', () => {
+      const rozdelano = nazevPole.value.trim() || textPole.value.trim() || jeKresba();
+      if (!rozdelano) {
+        location.href = 'zapisnik.html';
+        return;
+      }
+      zeptatSe('Opravdu chceš odejít? Zápisek se neuloží.', 'Odejít', () => {
+        location.href = 'zapisnik.html';
+      });
+    });
+  </script>
+</body>
+</html>

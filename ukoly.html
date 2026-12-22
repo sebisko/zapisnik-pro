@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zápisník pro</title>
+  <script src="zarizeni.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #ffffff;
+      /* dole místo navíc, aby počítadla a plus nezakrývaly poslední úkol */
+      padding: 1.5rem 1rem 7rem;
+      font-family: system-ui, sans-serif;
+      color: #1d2b4a;
+    }
+
+    /* nahoře psacím písmem, stejně jako „Tvoje zápisky“ */
+    .nadpis {
+      font-family: 'Kaushan Script', 'Brush Script MT', cursive;
+      font-size: clamp(2.5rem, 8vw, 4.5rem);
+      font-weight: normal;
+      color: #9b4dff;
+      text-align: center;
+      text-shadow:
+        2px 2px 0 #1d2b4a,
+        -1px -1px 0 #1d2b4a,
+        1px -1px 0 #1d2b4a,
+        -1px 1px 0 #1d2b4a;
+    }
+
+    /* ---- levý horní roh: tlačítko „Úkoly“ a pod ním tabulka hotových úkolů ---- */
+    .hotove {
+      position: absolute;
+      top: 1.5rem;
+      left: 1rem;
+      z-index: 10;
+    }
+
+    .hotove[hidden] {
+      display: none;
+    }
+
+    .tlacitko-hotove {
+      padding: 0.6rem 1.3rem;
+      border: none;
+      border-radius: 999px;
+      background: #a8f0a0;
+      color: #1d3b1d;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #6cc463;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .tlacitko-hotove:hover {
+      background: #b9f5b2;
+    }
+
+    .tlacitko-hotove:active {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 #6cc463;
+    }
+
+    .tabulka-hotove {
+      position: absolute;
+      top: calc(100% + 0.6rem);
+      left: 0;
+      width: max-content;
+      max-width: min(20rem, calc(100vw - 2rem));
+      max-height: calc(100vh - 8rem);
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 0.8rem;
+      box-shadow: 0 6px 18px rgba(29, 43, 74, 0.25);
+      padding: 0.9rem;
+    }
+
+    .tabulka-hotove[hidden] {
+      display: none;
+    }
+
+    .tabulka-hotove h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+    }
+
+    .seznam-hotove {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    /* dole v tabulce: smaže najednou všechny hotové úkoly */
+    .smazat-vse {
+      width: 100%;
+      margin-top: 0.7rem;
+      padding: 0.55rem 1rem;
+      border: 2px solid #ff5a5a;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #d32f2f;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .smazat-vse:hover {
+      background: #ffeaea;
+    }
+
+    /* řádek v tabulce: hotový úkol a vedle něj koš */
+    .seznam-hotove li {
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    /* jeden hotový úkol v tabulce; kliknutím se vrátí zpátky na plochu */
+    .hotovy {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      min-width: 0;
+      padding: 0.45rem 0.6rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: transparent;
+      color: #1d2b4a;
+      font-family: inherit;
+      font-size: 1rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .hotovy:hover {
+      background: #eaf7e8;
+    }
+
+    .hotovy .fajfka {
+      color: #4caf50;
+      font-weight: 700;
+    }
+
+    .hotovy span {
+      overflow-wrap: anywhere;
+    }
+
+    /* ---- plocha s úkoly ---- */
+    .plocha {
+      max-width: 36rem;
+      margin: 1.5rem auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    /* políčko na nový úkol + Uložit (ukáže se po kliknutí na plus) */
+    .novy {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .novy[hidden] {
+      display: none;
+    }
+
+    .novy input {
+      flex: 1;
+      min-width: 0;
+      font-family: inherit;
+      font-size: 1.15rem;
+      color: #1d2b4a;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid #1d2b4a;
+      padding: 0.4rem 0.2rem;
+      outline: none;
+    }
+
+    .novy input:focus {
+      border-bottom-color: #ff9a2e;
+    }
+
+    .ulozit {
+      flex-shrink: 0;
+      height: 2.8rem;
+      padding: 0 1.4rem;
+      border: none;
+      border-radius: 999px;
+      background: #a8f0a0;
+      color: #1d3b1d;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #6cc463;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .ulozit:hover {
+      background: #b9f5b2;
+    }
+
+    .ulozit:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #6cc463;
+    }
+
+    .seznam {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .ukol {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      padding: 0.8rem 1rem;
+      border-radius: 0.8rem;
+      /* světle modrá, stejná jako pozadí menu a zápisků */
+      background: #aee0ff;
+      font-size: 1.15rem;
+    }
+
+    .ukol .text {
+      overflow-wrap: anywhere;
+    }
+
+    /* koš vpravo u každého úkolu */
+    .smazat-ukol {
+      flex-shrink: 0;
+      margin-left: auto;
+      width: 2.2rem;
+      height: 2.2rem;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: #c93a3a;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .smazat-ukol:hover {
+      background: rgba(255, 90, 90, 0.18);
+    }
+
+    .smazat-ukol svg {
+      width: 1.3rem;
+      height: 1.3rem;
+    }
+
+    /* tabulka „Opravdu chceš … smazat?“ (stejná jako u zápisků) */
+    .potvrzeni {
+      margin: auto;
+      border: none;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      max-width: min(24rem, 90vw);
+      font-family: system-ui, sans-serif;
+      color: #1d2b4a;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(29, 43, 74, 0.3);
+    }
+
+    .potvrzeni::backdrop {
+      background: rgba(29, 43, 74, 0.4);
+    }
+
+    .potvrzeni-text {
+      font-size: 1.1rem;
+      margin-bottom: 1.2rem;
+      overflow-wrap: anywhere;
+    }
+
+    .potvrzeni-tlacitka {
+      display: flex;
+      gap: 0.8rem;
+      justify-content: center;
+    }
+
+    .potvrzeni-tlacitka button {
+      font-family: system-ui, sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 999px;
+      padding: 0.6rem 1.6rem;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .potvrzeni-tlacitka button:active {
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+
+    .potvrdit-smazat {
+      background: #ff5a5a;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #c93a3a;
+    }
+
+    .potvrdit-smazat:hover {
+      background: #ff7070;
+    }
+
+    .zrusit-smazani {
+      background: #e3ebf3;
+      color: #1d2b4a;
+      box-shadow: 0 3px 0 #b8c6d4;
+    }
+
+    .zrusit-smazani:hover {
+      background: #edf2f8;
+    }
+
+    /* prázdný čtvereček; po kliknutí se v něm objeví fajfka */
+    .ctverecek {
+      flex-shrink: 0;
+      width: 1.7rem;
+      height: 1.7rem;
+      border: 2px solid #1d2b4a;
+      border-radius: 0.3rem;
+      background: #ffffff;
+      color: transparent;
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .ukol.zaskrtnuto .ctverecek {
+      background: #4caf50;
+      border-color: #4caf50;
+      color: #ffffff;
+    }
+
+    /* odškrtnutý úkol pomalu (2 sekundy) zmizí */
+    .ukol.mizi {
+      opacity: 0;
+      transition: opacity 2s ease;
+    }
+
+    /* „Máš hotovo!!!“ uprostřed plochy, když není žádný nesplněný úkol */
+    .hotovo {
+      margin-top: 3rem;
+      font-family: 'Kaushan Script', 'Brush Script MT', cursive;
+      font-size: clamp(2.2rem, 9vw, 4rem);
+      color: #4caf50;
+      text-align: center;
+      text-shadow:
+        2px 2px 0 #1d2b4a,
+        -1px -1px 0 #1d2b4a,
+        1px -1px 0 #1d2b4a,
+        -1px 1px 0 #1d2b4a;
+      animation: hotovo-objeveni 0.6s ease-out;
+    }
+
+    .hotovo[hidden] {
+      display: none;
+    }
+
+    /* nápis vyskočí: zvětší se a trochu přeskočí */
+    @keyframes hotovo-objeveni {
+      0% {
+        opacity: 0;
+        transform: scale(0.4);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.12);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    /* ---- dole: počítadla a plus ---- */
+    .pocitadlo {
+      position: fixed;
+      bottom: 1.5rem;
+      height: 4rem;
+      display: flex;
+      align-items: center;
+      /* mezera mezi „Úkoly:“ a číslem (ve flexu by se obyčejná mezera ztratila) */
+      gap: 0.3em;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #1d2b4a;
+    }
+
+    /* levý dolní roh: kolik úkolů ještě zbývá */
+    .pocitadlo.zbyva {
+      left: 1.5rem;
+    }
+
+    /* vlevo vedle plusu: kolik úkolů je splněných */
+    .pocitadlo.splneno {
+      right: calc(1.5rem + 4rem + 0.9rem);
+    }
+
+    /* ---- přepínač Zápisky / Úkoly dole uprostřed (stejný jako u zápisků) ---- */
+    .stred {
+      position: fixed;
+      left: 50%;
+      bottom: 2.3rem;
+      transform: translateX(-50%);
+    }
+
+    .popisek {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #1d2b4a;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .popisek.vlevo {
+      right: 100%;
+      margin-right: 0.7rem;
+    }
+
+    .popisek.vpravo {
+      left: 100%;
+      margin-left: 0.7rem;
+    }
+
+    .prepinac {
+      position: relative;
+      display: block;
+      width: 4.6rem;
+      height: 2.4rem;
+      border-radius: 999px;
+      background: #c5d3e0;
+      box-shadow: inset 0 2px 4px rgba(29, 43, 74, 0.2);
+      cursor: pointer;
+      touch-action: none;
+      transition: background 0.2s;
+    }
+
+    .prepinac.zapnuto {
+      background: #4caf50;
+    }
+
+    .prepinac:focus-visible {
+      outline: 3px solid #1d2b4a;
+      outline-offset: 2px;
+    }
+
+    .jezdec {
+      position: absolute;
+      top: 0.2rem;
+      left: 0.2rem;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 4px rgba(29, 43, 74, 0.3);
+      transition: transform 0.2s;
+    }
+
+    .prepinac.zapnuto .jezdec {
+      transform: translateX(2.2rem);
+    }
+
+    /* během tažení jezdec jede přesně za prstem, bez zpoždění */
+    .prepinac.tahne .jezdec {
+      transition: none;
+    }
+
+    .pridat {
+      position: fixed;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      width: 4rem;
+      height: 4rem;
+      border: none;
+      border-radius: 50%;
+      background: #ff9a2e;
+      color: #ffffff;
+      font-family: system-ui, sans-serif;
+      font-size: 2.6rem;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #d9741a;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .pridat:hover {
+      background: #ffab4f;
+    }
+
+    .pridat:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #d9741a;
+    }
+
+    /* ================= tablet a menší okna ================= */
+    /* přepínač se posune o řádek výš nad počítadla a plus, aby se s nimi nepřekrýval */
+    @media (max-width: 1024px) {
+      body {
+        padding-bottom: 11rem;
+      }
+
+      .stred {
+        bottom: 6.7rem;
+      }
+    }
+
+    /* ================= mobil ================= */
+    @media (max-width: 600px) {
+      /* nahoře místo pro tlačítko „Úkoly“, aby nezakrývalo nadpis */
+      body {
+        padding: 4.5rem 0.75rem 9.5rem;
+      }
+
+      .hotove {
+        top: 1rem;
+        left: 0.75rem;
+      }
+
+      .tabulka-hotove {
+        max-width: calc(100vw - 1.5rem);
+      }
+
+      .plocha {
+        margin-top: 1rem;
+      }
+
+      .ukol {
+        padding: 0.7rem 0.8rem;
+        font-size: 1.05rem;
+      }
+
+      .pocitadlo {
+        bottom: 1rem;
+        height: 3.4rem;
+        font-size: 1rem;
+      }
+
+      .pocitadlo.zbyva {
+        left: 1rem;
+      }
+
+      .pocitadlo.splneno {
+        right: calc(1rem + 3.4rem + 0.7rem);
+      }
+
+      .pridat {
+        right: 1rem;
+        bottom: 1rem;
+        width: 3.4rem;
+        height: 3.4rem;
+        font-size: 2.2rem;
+      }
+
+      .stred {
+        bottom: 5.5rem;
+      }
+
+      .popisek {
+        font-size: 1rem;
+      }
+    }
+
+    /* ================= dotykové zařízení (mobil, tablet) ================= */
+    /* větší čtvereček a koš, aby se daly trefit prstem */
+    [data-dotyk] .ctverecek {
+      width: 2.1rem;
+      height: 2.1rem;
+      font-size: 1.3rem;
+    }
+
+    [data-dotyk] .smazat-ukol {
+      width: 2.8rem;
+      height: 2.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="hotove" id="hotove" hidden>
+    <button class="tlacitko-hotove" id="tlacitko-hotove" type="button" aria-expanded="false" aria-controls="tabulka-hotove">Úkoly</button>
+
+    <div class="tabulka-hotove" id="tabulka-hotove" hidden>
+      <h2>Hotové úkoly</h2>
+      <ul class="seznam-hotove" id="seznam-hotove"></ul>
+      <button class="smazat-vse" id="smazat-vse" type="button">Smazat vše</button>
+    </div>
+  </div>
+
+  <h1 class="nadpis">Úkoly</h1>
+
+  <main class="plocha">
+    <div class="novy" id="novy" hidden>
+      <!-- nejvýš 25 znaků; limit se nikde nevypisuje -->
+      <input type="text" id="novy-text" maxlength="25" autocomplete="off" aria-label="Nový úkol">
+      <button class="ulozit" id="ulozit" type="button">Uložit</button>
+    </div>
+
+    <ul class="seznam" id="seznam"></ul>
+
+    <!-- ukáže se, když jsou všechny úkoly splněné -->
+    <p class="hotovo" id="hotovo" hidden>Máš hotovo!!!</p>
+  </main>
+
+  <p class="pocitadlo zbyva">Úkoly: <span id="pocet-zbyva">0</span></p>
+  <p class="pocitadlo splneno">Splněno: <span id="pocet-splneno">0</span></p>
+
+  <!-- tady stojí přepínač vpravo na Úkolech; přepnutím doleva se vrátíš na Zápisky -->
+  <div class="stred">
+    <span class="popisek vlevo" id="popisek-zapisky">Zápisky</span>
+    <div class="prepinac zapnuto" id="prepinac" role="switch" tabindex="0" aria-checked="true" aria-label="Úkoly">
+      <span class="jezdec"></span>
+    </div>
+    <span class="popisek vpravo" id="popisek-ukoly">Úkoly</span>
+  </div>
+
+  <button class="pridat" id="pridat" type="button" aria-label="Přidat úkol">+</button>
+
+  <dialog class="potvrzeni" id="potvrzeni">
+    <p class="potvrzeni-text" id="potvrzeni-text"></p>
+    <div class="potvrzeni-tlacitka">
+      <button class="potvrdit-smazat" id="potvrdit-smazat" type="button">Smazat</button>
+      <button class="zrusit-smazani" id="zrusit-smazani" type="button">Zrušit</button>
+    </div>
+  </dialog>
+
+  <script>
+    // úkoly se ukládají v prohlížeči, takže zůstanou i po zavření stránky
+    const KLIC = 'zapisnik-pro:ukoly';
+    const DOBA_MIZENI = 2000; // ms, stejně jako přechod .mizi v CSS
+
+    const seznam = document.getElementById('seznam');
+    const hotove = document.getElementById('hotove');
+    const novy = document.getElementById('novy');
+    const novyText = document.getElementById('novy-text');
+
+    let ukoly;
+    try {
+      ukoly = JSON.parse(localStorage.getItem(KLIC)) || [];
+    } catch {
+      ukoly = [];
+    }
+
+    function ulozit() {
+      localStorage.setItem(KLIC, JSON.stringify(ukoly));
+    }
+
+    // vlevo dole: kolik úkolů zbývá; vedle plusu: kolik je splněných
+    function aktualizovatPocitadla() {
+      const splnene = ukoly.filter((u) => u.splneno).length;
+      document.getElementById('pocet-zbyva').textContent = ukoly.length - splnene;
+      document.getElementById('pocet-splneno').textContent = splnene;
+      aktualizovatHotovo();
+    }
+
+    // „Máš hotovo!!!“: všechny úkoly jsou splněné (aspoň jeden) a poslední už domizel z plochy
+    function aktualizovatHotovo() {
+      const zbyva = ukoly.some((u) => !u.splneno);
+      const nejakyHotovy = ukoly.some((u) => u.splneno);
+      document.getElementById('hotovo').hidden = zbyva || !nejakyHotovy || seznam.children.length > 0;
+    }
+
+    // ---- úkol na ploše ----
+
+    function vytvoritRadek(ukol) {
+      const radek = document.createElement('li');
+      radek.className = 'ukol';
+
+      const ctverecek = document.createElement('button');
+      ctverecek.type = 'button';
+      ctverecek.className = 'ctverecek';
+      ctverecek.textContent = '✓';
+      ctverecek.setAttribute('aria-label', 'Splněno: ' + ukol.text);
+
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = ukol.text;
+
+      let casovac = null;
+
+      ctverecek.addEventListener('click', () => {
+        // druhé kliknutí během mizení odškrtnutí zruší
+        if (ukol.splneno) {
+          clearTimeout(casovac);
+          ukol.splneno = false;
+          radek.classList.remove('zaskrtnuto', 'mizi');
+          ulozit();
+          aktualizovatPocitadla();
+          return;
+        }
+
+        ukol.splneno = true;
+        ulozit();
+        aktualizovatPocitadla();
+        radek.classList.add('zaskrtnuto');
+        // fajfka se ukáže hned, mizení začne o snímek později, aby se přechod přehrál
+        requestAnimationFrame(() => requestAnimationFrame(() => radek.classList.add('mizi')));
+
+        casovac = setTimeout(() => {
+          radek.remove();
+          pridatHotovy(ukol);
+          aktualizovatHotovo();
+        }, DOBA_MIZENI);
+      });
+
+      const smazat = vytvoritKos(ukol);
+
+      smazat.addEventListener('click', () => {
+        zeptatSeNaSmazani(ukol, () => {
+          clearTimeout(casovac);
+          ukoly = ukoly.filter((u) => u !== ukol);
+          ulozit();
+          radek.remove();
+          aktualizovatPocitadla();
+        });
+      });
+
+      radek.append(ctverecek, text, smazat);
+      return radek;
+    }
+
+    // červený koš pro smazání úkolu (na ploše i v tabulce hotových)
+    function vytvoritKos(ukol) {
+      const kos = document.createElement('button');
+      kos.type = 'button';
+      kos.className = 'smazat-ukol';
+      kos.title = 'Smazat úkol';
+      kos.setAttribute('aria-label', 'Smazat úkol: ' + ukol.text);
+      kos.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>';
+      return kos;
+    }
+
+    // ---- tabulka „Opravdu chceš … smazat?“ ----
+
+    const potvrzeni = document.getElementById('potvrzeni');
+    let poSmazani = null;
+
+    function zeptatSe(otazka, akce) {
+      document.getElementById('potvrzeni-text').textContent = otazka;
+      poSmazani = akce;
+      potvrzeni.showModal();
+    }
+
+    function zeptatSeNaSmazani(ukol, akce) {
+      zeptatSe(`Opravdu chceš úkol „${ukol.text}“ smazat?`, akce);
+    }
+
+    document.getElementById('potvrdit-smazat').addEventListener('click', () => {
+      potvrzeni.close();
+      poSmazani?.();
+    });
+    document.getElementById('zrusit-smazani').addEventListener('click', () => potvrzeni.close());
+
+    // kliknutí na ztmavené pozadí kolem tabulky = zrušit
+    potvrzeni.addEventListener('click', (e) => {
+      // kliknutí v téhle tabulce nemá zavřít tabulku hotových úkolů pod ní
+      e.stopPropagation();
+      const r = potvrzeni.getBoundingClientRect();
+      const mimo = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      if (e.target === potvrzeni && mimo) potvrzeni.close();
+    });
+
+    // ---- levý horní roh: tlačítko „Úkoly“ s tabulkou hotových úkolů ----
+
+    const tlacitkoHotove = document.getElementById('tlacitko-hotove');
+    const tabulkaHotove = document.getElementById('tabulka-hotove');
+    const seznamHotove = document.getElementById('seznam-hotove');
+
+    function nastavitTabulku(otevrit) {
+      tabulkaHotove.hidden = !otevrit;
+      tlacitkoHotove.setAttribute('aria-expanded', String(otevrit));
+    }
+
+    // tlačítko „Úkoly“ je vidět, jen když je aspoň jeden úkol hotový
+    function aktualizovatHotove() {
+      const nejakyHotovy = seznamHotove.children.length > 0;
+      hotove.hidden = !nejakyHotovy;
+      if (!nejakyHotovy) nastavitTabulku(false);
+    }
+
+    tlacitkoHotove.addEventListener('click', (e) => {
+      e.stopPropagation();
+      nastavitTabulku(tabulkaHotove.hidden);
+    });
+
+    // kliknutí do tabulky ji nezavře, kliknutí jinam nebo Esc ano
+    tabulkaHotove.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => nastavitTabulku(false));
+    document.addEventListener('keydown', (e) => {
+      // Esc v otázce „Opravdu chceš … smazat?“ zavře jen otázku
+      if (e.key === 'Escape' && !potvrzeni.open) nastavitTabulku(false);
+    });
+
+    // úkoly, které jsou právě v tabulce hotových (úkol → jeho řádek v tabulce)
+    const vTabulce = new Map();
+
+    // Smazat vše: smaže všechny úkoly v tabulce hotových
+    // (nesplněné na ploše i ty, co zrovna mizí, zůstanou)
+    document.getElementById('smazat-vse').addEventListener('click', () => {
+      zeptatSe('Opravdu chceš smazat všechny hotové úkoly?', () => {
+        ukoly = ukoly.filter((u) => !vTabulce.has(u));
+        for (const polozka of vTabulce.values()) polozka.remove();
+        vTabulce.clear();
+        ulozit();
+        aktualizovatPocitadla();
+        aktualizovatHotove();
+      });
+    });
+
+    function pridatHotovy(ukol) {
+      const polozka = document.createElement('li');
+      const tlacitko = document.createElement('button');
+      tlacitko.type = 'button';
+      tlacitko.className = 'hotovy';
+      tlacitko.title = 'Vrátit úkol zpátky';
+
+      const fajfka = document.createElement('span');
+      fajfka.className = 'fajfka';
+      fajfka.textContent = '✓';
+      const text = document.createElement('span');
+      text.textContent = ukol.text;
+      tlacitko.append(fajfka, text);
+
+      const kos = vytvoritKos(ukol);
+      kos.addEventListener('click', () => {
+        zeptatSeNaSmazani(ukol, () => {
+          ukoly = ukoly.filter((u) => u !== ukol);
+          ulozit();
+          polozka.remove();
+          vTabulce.delete(ukol);
+          aktualizovatPocitadla();
+          aktualizovatHotove();
+        });
+      });
+
+      polozka.append(tlacitko, kos);
+
+      // kliknutí vrátí úkol zpátky na plochu s prázdným čtverečkem
+      tlacitko.addEventListener('click', () => {
+        ukol.splneno = false;
+        ulozit();
+        polozka.remove();
+        vTabulce.delete(ukol);
+        seznam.append(vytvoritRadek(ukol));
+        aktualizovatPocitadla();
+        aktualizovatHotove();
+      });
+
+      seznamHotove.append(polozka);
+      vTabulce.set(ukol, polozka);
+      aktualizovatHotove();
+    }
+
+    // ---- nový úkol ----
+
+    function zavritNovy() {
+      novyText.value = '';
+      novy.hidden = true;
+    }
+
+    document.getElementById('pridat').addEventListener('click', () => {
+      novy.hidden = false;
+      novyText.focus();
+    });
+
+    function ulozitNovy() {
+      const text = novyText.value.trim();
+      if (!text) {
+        novyText.focus();
+        return;
+      }
+
+      const ukol = { id: Date.now(), text, splneno: false, vytvoreno: new Date().toISOString() };
+      ukoly.push(ukol);
+      ulozit();
+      seznam.append(vytvoritRadek(ukol));
+      aktualizovatPocitadla();
+      zavritNovy();
+    }
+
+    document.getElementById('ulozit').addEventListener('click', ulozitNovy);
+
+    // Enter uloží, Esc zruší
+    novyText.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ulozitNovy();
+      if (e.key === 'Escape') zavritNovy();
+    });
+
+    // ---- přepínač Zápisky / Úkoly ----
+
+    const prepinac = document.getElementById('prepinac');
+    const jezdec = prepinac.querySelector('.jezdec');
+    let zapnuto = true; // vpravo = Úkoly
+    let tah = null;
+
+    function zobrazitPrepinac(zapnout) {
+      zapnuto = zapnout;
+      prepinac.classList.toggle('zapnuto', zapnout);
+      prepinac.setAttribute('aria-checked', String(zapnout));
+    }
+
+    function nastavitPrepinac(zapnout) {
+      zobrazitPrepinac(zapnout);
+      // přepnutí na Zápisky: jezdec dojede doleva a pak se otevřou zápisky
+      if (!zapnout) setTimeout(() => (location.href = 'zapisnik.html'), 250);
+    }
+
+    // po návratu šipkou zpět v prohlížeči má přepínač zase stát na Úkolech
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) zobrazitPrepinac(true);
+    });
+
+    // jak daleko může jezdec dojet doprava (v pixelech)
+    function maxPosun() {
+      return prepinac.clientWidth - jezdec.offsetWidth - 2 * jezdec.offsetLeft;
+    }
+
+    prepinac.addEventListener('pointerdown', (e) => {
+      prepinac.setPointerCapture(e.pointerId);
+      tah = { start: e.clientX, odkud: zapnuto ? maxPosun() : 0, pohnul: false, kde: 0 };
+    });
+
+    prepinac.addEventListener('pointermove', (e) => {
+      if (!tah) return;
+      const posun = e.clientX - tah.start;
+      if (Math.abs(posun) > 3) tah.pohnul = true;
+      if (!tah.pohnul) return;
+      tah.kde = Math.min(maxPosun(), Math.max(0, tah.odkud + posun));
+      prepinac.classList.add('tahne');
+      jezdec.style.transform = `translateX(${tah.kde}px)`;
+    });
+
+    for (const udalost of ['pointerup', 'pointercancel']) {
+      prepinac.addEventListener(udalost, () => {
+        if (!tah) return;
+        // přetažení: jezdec skočí na bližší stranu; obyčejné kliknutí přepne
+        const zapnout = tah.pohnul ? tah.kde > maxPosun() / 2 : !zapnuto;
+        tah = null;
+        prepinac.classList.remove('tahne');
+        jezdec.style.transform = '';
+        nastavitPrepinac(zapnout);
+      });
+    }
+
+    // kliknutí na nápis přepne na jeho stranu: Zápisky = vlevo, Úkoly = vpravo
+    document.getElementById('popisek-zapisky').addEventListener('click', () => nastavitPrepinac(false));
+    document.getElementById('popisek-ukoly').addEventListener('click', () => nastavitPrepinac(true));
+
+    prepinac.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        nastavitPrepinac(!zapnuto);
+      } else if (e.key === 'ArrowRight') {
+        nastavitPrepinac(true);
+      } else if (e.key === 'ArrowLeft') {
+        nastavitPrepinac(false);
+      }
+    });
+
+    // ---- start ----
+
+    for (const ukol of ukoly) {
+      if (ukol.splneno) {
+        pridatHotovy(ukol);
+      } else {
+        seznam.append(vytvoritRadek(ukol));
+      }
+    }
+    aktualizovatPocitadla();
+  </script>
+</body>
+</html>
